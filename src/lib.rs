@@ -21,6 +21,8 @@ pub enum Block {
 const RTL_VID: u16 = 0x0bda;
 const RTL_PID: u16 = 0x2838;
 
+const R820T_DEV_ADDR: u16 = 0x0034;
+
 const USB_TRANSFER_SIZE: usize = 32768;
 const NUM_USB_TRANSFERS: usize = 32;
 
@@ -61,6 +63,42 @@ impl Device {
         write_demod_reg(&interface, 0, 0x06, &[0x80])?;
         // Enable raw IQ output
         write_demod_reg(&interface, 0, 0x19, &[0x05])?;
+        // Set AGC target level
+        write_demod_reg(&interface, 1, 0x03, &[0x80, 0xcc])?;
+        // Enable spectral inversion and disable adjacent-channel rejection
+        write_demod_reg(&interface, 1, 0x15, &[0x01])?;
+        // Demod FSM (prevents data drop)
+        write_demod_reg(&interface, 1, 0x93, &[0xf0])?;
+        // Set resampler rate
+        write_demod_reg(&interface, 1, 0x9f, &[0x03, 0x84, 0x00, 0x00])?;
+        // Crear DDC frequency shift
+        write_demod_reg(&interface, 1, 0x16, &[0x00, 0x00, 0x00])?;
+        // Set DDC IF
+        write_demod_reg(&interface, 1, 0x19, &[0x3c, 0x99, 0x9a])?;
+        // Soft reset and open I2C repeater
+        write_demod_reg(&interface, 1, 0x01, &[0x14])?;
+        write_demod_reg(&interface, 1, 0x01, &[0x18])?;
+
+        // Initialise tuner
+        write_i2c_reg(
+            &interface,
+            0x05,
+            &[0x80, 0x13, 0x70, 0xc0, 0x40, 0xdb, 0x6b],
+        )?;
+        write_i2c_reg(&interface, 0x0c, &[0xf0, 0x00, 0x00, 0x00])?;
+        write_i2c_reg(
+            &interface,
+            0x13,
+            &[0x31, 0x0f, 0x00, 0xc0, 0x30, 0x48, 0xec],
+        )?;
+        write_i2c_reg(&interface, 0x1a, &[0x60, 0x00, 0x54, 0xae, 0x4e, 0xc0])?;
+
+        // Set tuner mixor devider
+        write_i2c_reg(&interface, 0x10, &[0x84])?;
+        // Set PLL integer part
+        write_i2c_reg(&interface, 0x14, &[0x0b])?;
+        // Set PLL fractional part
+        write_i2c_reg(&interface, 0x15, &[0x0b, 0x76])?;
 
         let reader = interface
             .endpoint::<nusb::transfer::Bulk, nusb::transfer::In>(0x81)?
@@ -114,4 +152,10 @@ fn write_demod_reg(
         )
         .wait()
         .map_err(io::Error::other)
+}
+
+fn write_i2c_reg(interface: &Interface, reg_addr: u8, data: &[u8]) -> Result<(), io::Error> {
+    let mut formatted_data = vec![reg_addr];
+    formatted_data.append(&mut data.to_vec());
+    write_reg(interface, Block::I2c, R820T_DEV_ADDR, &formatted_data)
 }
