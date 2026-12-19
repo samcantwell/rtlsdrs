@@ -4,3 +4,12 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+nusb = "0.2.9"
+
+#[lib]
+#name = "rtlsdrs"
+#path = "src/lib.rs"
+#
+#[[bin]]
+#name = "rtlsdrs"
+#path = "src/main.rs"
