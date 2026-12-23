@@ -4,12 +4,9 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+clap = { version = "4.6.10", features = ["derive"] }
 nusb = "0.2.9"
+serde_json = { version = "1.0.157", features = ["std"] }
 
-#[lib]
-#name = "rtlsdrs"
-#path = "src/lib.rs"
-#
-#[[bin]]
-#name = "rtlsdrs"
-#path = "src/main.rs"
+[lints.clippy]
+pedantic = "warn"

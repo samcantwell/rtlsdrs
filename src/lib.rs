@@ -3,6 +3,7 @@
 //!
 //! It handles initialisation of the SDR and bulk data reading if IQ samples.
 
+pub use freq::Frequency;
 use nusb::io::EndpointRead;
 use nusb::transfer::{Bulk, ControlOut, ControlType, Recipient};
 use nusb::{Interface, MaybeFuture};
@@ -26,10 +27,43 @@ const R820T_DEV_ADDR: u16 = 0x0034;
 const USB_TRANSFER_SIZE: usize = 32768;
 const NUM_USB_TRANSFERS: usize = 32;
 
+mod freq {
+    const MIN_HZ: u32 = 24_000_000;
+    const MAX_HZ: u32 = 1_766_000_000;
+
+    #[derive(Clone)]
+    pub struct Frequency(u32);
+
+    impl Frequency {
+        #[must_use]
+        pub fn hz(&self) -> u32 {
+            self.0
+        }
+    }
+
+    impl TryFrom<u32> for Frequency {
+        type Error = String;
+
+        fn try_from(hz: u32) -> Result<Self, Self::Error> {
+            match hz {
+                MIN_HZ..=MAX_HZ => Ok(Self(hz)),
+                _ => Err(format!("Frequency must be between {MIN_HZ} and {MAX_HZ}")),
+            }
+        }
+    }
+
+    impl std::str::FromStr for Frequency {
+        type Err = String;
+
+        fn from_str(s: &str) -> Result<Self, Self::Err> {
+            let hz: u32 = s.parse().map_err(|e| format!("{e}"))?;
+            Self::try_from(hz)
+        }
+    }
+}
+
 pub struct Config {
-    pub center_hz: u32,
-    pub sample_rate_hz: u32,
-    // gain: Gain,
+    pub center: Frequency,
 }
 
 pub struct Device {
@@ -45,7 +79,7 @@ impl Device {
     ///
     /// Returns an `io::Error` when claiming the USB interface or initialising
     /// the RTL-SDR fails.
-    pub fn open(_config: Config) -> Result<Self, io::Error> {
+    pub fn open(_config: &Config) -> Result<Self, io::Error> {
         // Claim interface
         let device_info = nusb::list_devices()
             .wait()?
