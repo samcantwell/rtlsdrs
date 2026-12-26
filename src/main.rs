@@ -4,6 +4,7 @@ use serde_json::json;
 use std::fs::File;
 use std::io::{self, Read, Write};
 use std::path::PathBuf;
+use std::process::ExitCode;
 
 const SAMPLE_RATE: u32 = 2_048_000;
 
@@ -90,20 +91,32 @@ struct Args {
     format: Format,
 }
 
-fn main() {
+fn main() -> ExitCode {
     let args = Args::parse();
 
     let config = Config {
         center: args.frequency,
     };
 
-    let mut device = Device::open(&config).expect("Device failed to open");
+    let mut device = match Device::open(&config) {
+        Ok(device) => device,
+        Err(e) => {
+            eprintln!("Failed to open device: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
 
-    let mut output = Output::create_new(args.output_file, &args.format, &config).unwrap();
+    let mut output = match Output::create_new(args.output_file, &args.format, &config) {
+        Ok(output) => output,
+        Err(e) => {
+            eprintln!("Failed to create output file: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
 
     loop {
         let mut buf = [0u8; 16384];
-        let n = device.read(&mut buf).expect("Failed to read data");
-        output.write_all(&buf[..n]).unwrap();
+        let n = device.read(&mut buf).expect("Failed to read from device");
+        output.write_all(&buf[..n]).expect("Failed to write output");
     }
 }
